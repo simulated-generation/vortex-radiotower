@@ -28,7 +28,7 @@ install:
 
 	mkdir -p $(DESTINATION)
 	chgrp $(RADIO_GROUP) $(DESTINATION)
-	chmod 775 $(LOGDIR)
+	chmod 775 $(DESTINATION)
 
 	@echo "Install complete"
 
@@ -70,7 +70,7 @@ user-cron-install:
 		echo "USER is required"; exit 1; \
 	fi
 	@su - $(USER) -c '(crontab -l 2>/dev/null; \
-		echo "*/1 * * * * $(BINDIR)/$(APP)-sync-current-and-playlist") | crontab -'
+		echo "*/5 * * * * $(BINDIR)/$(APP)-sync-current-and-playlist.sh") | crontab -'
 
 user-cron-uninstall:
 	@if [ -z "$(USER)" ]; then \
