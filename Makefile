@@ -19,7 +19,7 @@ install:
 
 	@echo "Installing $(APP)"
 	install -d $(BINDIR)
-	install -m 755 bin/$(APP)-sync-current-and-playlist.sh $(BINDIR)/
+	install -m 755 bin/$(APP)-generate-playlist.sh $(BINDIR)/
 
 	# logs
 	install -d $(LOGDIR)
@@ -34,7 +34,7 @@ install:
 
 
 uninstall:
-	rm -f $(BINDIR)/$(APP)-sync-current-and-playlist
+	rm -f $(BINDIR)/$(APP)-generate-playlist.sh
 	@echo "Uninstalled $(APP)"
 
 user-init-config:
