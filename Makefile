@@ -24,6 +24,18 @@ WWW_ROOT := /var/www/html/$(APP_NAME)/live
 FRONTEND_DST := /var/www/html/$(APP_NAME)/app
 FRONTEND_SRC := frontend
 
+
+# User running make (doas preserves USER, but be explicit)
+TARGET_USER ?= $(USER)
+
+# Resolve home directory safely
+TARGET_HOME := $(shell getent passwd $(TARGET_USER) | cut -d: -f6)
+
+USER_CONF_DIR := $(TARGET_HOME)/.config/$(APP_NAME)
+
+
+
+
 INSTALL_LOG := $(VAR_LOG)/install.log
 DATE := $$(date -Iseconds)
 
@@ -104,8 +116,8 @@ install:
 
         # Caddy
 	$(call log,INFO,"Installing Caddy config")
-	rm -f $(CADDY_CONFIG_AND_STATE)/Caddyfile
-	cp -r ./caddy/Caddyfile $(CADDY_CONFIG_AND_STATE)
+	rm -f $(CADDY_CONFIG)/Caddyfile
+	cp -r ./caddy/Caddyfile $(CADDY_CONFIG)
 	mkdir -p $(CADDY_CONFIG_AND_STATE)/data
 	mkdir -p $(CADDY_CONFIG_AND_STATE)/config
 
@@ -121,15 +133,16 @@ install:
 user-init-config:
 	$(call require_user)
 
-	HOME_DIR=$$(getent passwd $(USER) | cut -d: -f6)
-	CONF_DIR=$$HOME_DIR/.config/$(APP_NAME)
+	echo "WTF"
+	echo $(USER_CONF_DIR)
+	echo "WTFEND"
 
-	$(call log,INFO,"Initializing user $(USER)")
+	$(call log,INFO,"Initializing user $(USER) $(HOME_DIR) $(CONF_DIR)")
 	addgroup $(USER) $(GROUP) || true
 
-	mkdir -p $$CONF_DIR
-	cp -n $(ETC_DIR)/defaults.config $$CONF_DIR/config
-	chown -R $(USER):$(GROUP) $$CONF_DIR
+	mkdir -p $(USER_CONF_DIR)
+	cp -n $(ETC_DIR)/defaults.config $(USER_CONF_DIR)/config
+	chown -R $(USER):$(GROUP) $(USER_CONF_DIR)
 
 	echo
 	echo "IMPORTANT:"
