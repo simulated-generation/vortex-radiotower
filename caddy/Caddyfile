@@ -1,0 +1,17 @@
+enter-the-vortex.now {
+    # HLS stream
+    handle_path /live/* {
+        root * /srv/live
+        file_server
+        header {
+            Access-Control-Allow-Origin *
+        }
+    }
+
+    # Frontend
+    handle_path * {
+        root * /srv/app
+        file_server
+    }
+
+}

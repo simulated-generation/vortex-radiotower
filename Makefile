@@ -1,82 +1,164 @@
-APP=vortex-radiotower
+###############################################################################
+# Paths & constants
+###############################################################################
 
-PREFIX=/usr/local
-BINDIR=$(PREFIX)/bin
-SYSCONFDIR=/etc
-LOGDIR=/var/log/$(APP)
-DESTINATION=/var/www/current
+APP_NAME := vortex-radiotower
+GROUP := radio
 
-RADIO_GROUP=radio
+PREFIX := /usr/local
+BIN_DIR := $(PREFIX)/bin
+
+ETC_DIR := /etc/$(APP_NAME)
+VAR_LIB := /var/lib/$(APP_NAME)
+VAR_LOG := /var/log/$(APP_NAME)
+
+DATA_CURRENT := $(VAR_LIB)/current
+DATA_REPLAYS := $(VAR_LIB)/replays
+DATA_STATE := $(VAR_LIB)/state
+CADDY_STATE := $(VAR_LIB)/caddy
+CADDY_CONFIG := $(ETC_DIR)/caddy
+
+FIFO := $(VAR_LIB)/audio.fifo
+
+WWW_ROOT := /var/www/html/$(APP_NAME)/live
+FRONTEND_DST := /var/www/html/$(APP_NAME)/app
+FRONTEND_SRC := frontend
+
+INSTALL_LOG := $(VAR_LOG)/install.log
+DATE := $$(date -Iseconds)
+
+###############################################################################
+# Helpers
+###############################################################################
+
+define log
+	echo "$(DATE) [$1] $2" | tee -a $(INSTALL_LOG)
+endef
+
+define require_user
+	test -n "$(USER)" || { echo "ERROR: USER is required (USER=alice)"; exit 1; }
+endef
+
+###############################################################################
+# System install
+###############################################################################
 
 install:
-	@echo "Ensuring group $(RADIO_GROUP) exists"
-	@if ! getent group $(RADIO_GROUP) >/dev/null; then \
-		echo "Creating group $(RADIO_GROUP)"; \
-		addgroup $(RADIO_GROUP); \
+	echo "== Installing $(APP_NAME) (system) =="
+
+	mkdir -p $(VAR_LOG)
+	$(call log,INFO,"Starting installation")
+
+	# Group
+	if ! getent group $(GROUP) >/dev/null; then \
+		$(call log,INFO,"Creating group $(GROUP)"); \
+		addgroup $(GROUP); \
 	else \
-		echo "Group $(RADIO_GROUP) already exists"; \
+		$(call log,INFO,"Group $(GROUP) already exists"); \
 	fi
 
-	@echo "Installing $(APP)"
-	install -d $(BINDIR)
-	install -m 755 bin/$(APP)-generate-playlist.sh $(BINDIR)/
+	# Directories
+	$(call log,INFO,"Creating data and web directories")
+	mkdir -p \
+		$(BIN_DIR) \
+		$(ETC_DIR) \
+		$(VAR_LIB) \
+		$(VAR_LOG) \
+		$(DATA_CURRENT) \
+		$(DATA_REPLAYS) \
+		$(DATA_STATE) \
+		$(WWW_ROOT) \
+		$(CADDY_CONFIG) \
+		$(CADDY_STATE) \
+		$(FRONTEND_DST)
 
-	# logs
-	install -d $(LOGDIR)
-	chgrp $(RADIO_GROUP) $(LOGDIR)
-	chmod 775 $(LOGDIR)
+	# Ownership & permissions
+	$(call log,INFO,"Setting permissions group-writable")
+	chown -R root:$(GROUP) $(VAR_LIB) $(VAR_LOG) $(WWW_ROOT)
+	chmod -R 2775 $(VAR_LIB) $(VAR_LOG) $(WWW_ROOT)
 
-	mkdir -p $(DESTINATION)
-	chgrp $(RADIO_GROUP) $(DESTINATION)
-	chmod 775 $(DESTINATION)
+	# FIFO
+	if [ ! -p $(FIFO) ]; then \
+		$(call log,INFO,"Creating FIFO $(FIFO)"); \
+		mkfifo $(FIFO); \
+	fi
+	chown root:$(GROUP) $(FIFO)
+	chmod 660 $(FIFO)
 
-	@echo "Install complete"
+	# Binaries
+	$(call log,INFO,"Installing binaries")
+	install -m 755 bin/* $(BIN_DIR)/
 
+	# Config
+	if [ ! -f $(ETC_DIR)/defaults.config ]; then \
+		$(call log,INFO,"Installing default config"); \
+		install -m 640 config/defaults.config $(ETC_DIR)/; \
+	fi
 
-uninstall:
-	rm -f $(BINDIR)/$(APP)-generate-playlist.sh
-	@echo "Uninstalled $(APP)"
+	# Frontend
+	$(call log,INFO,"Installing frontend")
+	rm -rf $(FRONTEND_DST)
+	cp -r $(FRONTEND_SRC) $(FRONTEND_DST)
+	chown -R root:$(GROUP) $(FRONTEND_DST)
+	chmod -R 2755 $(FRONTEND_DST)
+
+        # Caddy
+	$(call log,INFO,"Installing Caddy config")
+	rm -f $(CADDY_CONFIG_AND_STATE)/Caddyfile
+	cp -r ./caddy/Caddyfile $(CADDY_CONFIG_AND_STATE)
+	mkdir -p $(CADDY_CONFIG_AND_STATE)/data
+	mkdir -p $(CADDY_CONFIG_AND_STATE)/config
+
+	echo
+	echo "INSTALL COMPLETE"
+	echo "→ Next: doas make user-init-config USER=<you>"
+	echo
+
+###############################################################################
+# User init
+###############################################################################
 
 user-init-config:
-	@if [ -z "$(USER)" ]; then \
-		echo "USER is required"; exit 1; \
-	fi
+	$(call require_user)
 
-	@echo "Initializing config for user $(USER)"
+	HOME_DIR=$$(getent passwd $(USER) | cut -d: -f6)
+	CONF_DIR=$$HOME_DIR/.config/$(APP_NAME)
 
-	@echo "Ensuring user $(USER) is in group $(RADIO_GROUP)"
-	@if ! id $(USER) | grep -qw $(RADIO_GROUP); then \
-		echo "Adding $(USER) to $(RADIO_GROUP) group"; \
-		adduser $(USER) $(RADIO_GROUP); \
-	else \
-		echo "User $(USER) already in $(RADIO_GROUP)"; \
-	fi
+	$(call log,INFO,"Initializing user $(USER)")
+	addgroup $(USER) $(GROUP) || true
 
-	@su - $(USER) -c 'mkdir -p $$HOME/.config/$(APP)'
-	@su - $(USER) -c 'test -f $$HOME/.config/$(APP)/config || \
-		cp config/defaults.config $$HOME/.config/$(APP)/config'
+	mkdir -p $$CONF_DIR
+	cp -n $(ETC_DIR)/defaults.config $$CONF_DIR/config
+	chown -R $(USER):$(GROUP) $$CONF_DIR
 
-user-uninit-config:
-	@if [ -z "$(USER)" ]; then \
-		echo "USER is required"; exit 1; \
-	fi
-	@echo "Removing config for user $(USER)"
-	@su - $(USER) -c 'rm -rf $$HOME/.config/$(APP)'
+	echo
+	echo "IMPORTANT:"
+	echo "User $(USER) was added to group '$(GROUP)'."
+	echo "You MUST log out and log back in for this to take effect."
+	echo
 
+###############################################################################
+# OpenRC install (separate)
+###############################################################################
 
+install-openrc:
+	echo "== Installing OpenRC services =="
+	install -m 755 services/vortex-radiotower-* /etc/init.d/
+	rc-update add vortex-radiotower-fifo default
+	rc-update add vortex-radiotower-ffmpeg default
+	rc-update add vortex-radiotower-feeder default
+	echo "Services installed but NOT started."
 
-user-cron-install:
-	@if [ -z "$(USER)" ]; then \
-		echo "USER is required"; exit 1; \
-	fi
-	@su - $(USER) -c '(crontab -l 2>/dev/null; \
-		echo "*/5 * * * * $(BINDIR)/$(APP)-sync-current-and-playlist.sh") | crontab -'
+###############################################################################
+# Uninstall
+###############################################################################
 
-user-cron-uninstall:
-	@if [ -z "$(USER)" ]; then \
-		echo "USER is required"; exit 1; \
-	fi
-	@echo "Removing cron job for $(USER)"
-	@su - $(USER) -c 'crontab -l 2>/dev/null | \
-		grep -v "$(APP)-sync-current-and-playlist" | crontab -'
+uninstall:
+	echo "== Uninstalling $(APP_NAME) =="
+	rm -f $(BIN_DIR)/vortex-radiotower-*
+	rm -f /etc/init.d/vortex-radiotower-*
+	echo "Data directories preserved:"
+	echo "  $(VAR_LIB)"
+	echo "  $(WWW_ROOT)"
+
 
