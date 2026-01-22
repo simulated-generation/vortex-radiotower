@@ -3,7 +3,7 @@ const btn   = document.getElementById('playButton');
 const ui    = document.querySelector('.vortex-container');
 const statusText = document.getElementById('status-text');
                                                 
-const STREAM_URL = '/live/stream.m3u8';  
+const STREAM_URL = '../live/stream.m3u8';  
 
 /**
  * Updates the UI visual state and text

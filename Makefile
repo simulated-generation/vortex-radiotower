@@ -130,25 +130,48 @@ install:
 # User init
 ###############################################################################
 
-user-init-config:
-	$(call require_user)
+guard-user-home:
+	@if [ -z "$(TARGET_HOME)" ]; then \
+		echo "ERROR: Could not resolve home directory for user '$(TARGET_USER)'"; \
+		echo "Make sure the user exists (getent passwd $(TARGET_USER))"; \
+		exit 1; \
+	fi
 
-	echo "WTF"
-	echo $(USER_CONF_DIR)
-	echo "WTFEND"
+user-init-config: guard-user-home
+	$(call require_user)
 
 	$(call log,INFO,"Initializing user $(USER) $(HOME_DIR) $(CONF_DIR)")
 	addgroup $(USER) $(GROUP) || true
-
-	mkdir -p $(USER_CONF_DIR)
-	cp -n $(ETC_DIR)/defaults.config $(USER_CONF_DIR)/config
-	chown -R $(USER):$(GROUP) $(USER_CONF_DIR)
 
 	echo
 	echo "IMPORTANT:"
 	echo "User $(USER) was added to group '$(GROUP)'."
 	echo "You MUST log out and log back in for this to take effect."
 	echo
+
+###############################################################################
+# User config dir
+###############################################################################
+	@echo "==> Initialising user config for $(TARGET_USER)"
+	@echo "    Home directory : $(TARGET_HOME)"
+	@echo "    Config dir     : $(USER_CONF_DIR)"
+
+	@mkdir -p $(USER_CONF_DIR)
+
+	@if [ ! -f "$(USER_CONF_DIR)/config" ]; then \
+		echo "==> Installing default user config"; \
+		cp config/defaults.config "$(USER_CONF_DIR)/config"; \
+	else \
+		echo "==> User config already exists, not overwriting"; \
+	fi
+
+	@chown -R $(TARGET_USER):$(GROUP) "$(USER_CONF_DIR)"
+
+	@echo
+	@echo "User configuration ready."
+	@echo "Edit the following file to customise behaviour:"
+	@echo "  $(USER_CONF_DIR)/config"
+
 
 ###############################################################################
 # OpenRC install (separate)
@@ -174,4 +197,16 @@ uninstall:
 	echo "  $(VAR_LIB)"
 	echo "  $(WWW_ROOT)"
 
+
+###############################################################################
+# Deinit user config
+###############################################################################
+
+user-deinit-config: guard-user-home
+	@echo "==> Removing user config for $(TARGET_USER)"
+	@echo "    Path: $(USER_CONF_DIR)"
+
+	@rm -rf "$(USER_CONF_DIR)"
+
+	@echo "User configuration removed."
 

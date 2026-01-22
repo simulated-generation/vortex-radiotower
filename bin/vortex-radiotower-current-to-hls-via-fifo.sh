@@ -10,5 +10,5 @@ ffmpeg \
   -hls_time 4 \
   -hls_list_size 10 \
   -hls_flags delete_segments+append_list \
-  /var/www/html/live/stream.m3u8
+  /var/www/html/vortex-radiotower/live/stream.m3u8
 
