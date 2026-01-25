@@ -1,0 +1,3 @@
+TODO: Correct ansible setup to inlude setting up docker openrc service
+TODO: There is some major pollution in the config; and some things are hardwritten in some scripts. It's an issue, clean that.
+TODO: Create the caddy data and config folders on the radiotower server

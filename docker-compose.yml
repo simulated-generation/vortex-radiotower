@@ -10,7 +10,7 @@ services:
       - /var/www/html/vortex-radiotower/live:/srv/live
       - /var/www/html/vortex-radiotower/app:/srv/app
       - /var/lib/vortex-radiotower/caddy/data:/data
-      - /var/lib/vortex-radiotower/config/data:/donfig
+      - /var/lib/vortex-radiotower/caddy/config:/config
     restart: unless-stopped
 
 #  broker:

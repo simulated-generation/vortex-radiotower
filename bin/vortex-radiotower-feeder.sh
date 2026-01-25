@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-IN_DIR="/var/www/current"
+IN_DIR="/var/lib/vortex-radiotower/current"
 FIFO="/var/lib/vortex-radiotower/audio.fifo"
 
 log() { printf '%s [%s] %s\n' "$(date -Iseconds)" "$1" "$2"; }
