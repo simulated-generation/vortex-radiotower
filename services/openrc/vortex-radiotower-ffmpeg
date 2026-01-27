@@ -1,0 +1,42 @@
+#!/sbin/openrc-run
+# vortex-radiotower ffmpeg HLS consumer
+
+name="vortex-radiotower-ffmpeg"
+description="Vortex RadioTower FFmpeg HLS generator"
+
+command="/usr/bin/ffmpeg"
+command_args="-hide_banner -loglevel info \
+  -f s16le -ar 44100 -ac 2 -i /var/lib/vortex-radiotower/audio.fifo \
+  -c:a libmp3lame -b:a 128k \
+  -f hls \
+  -hls_time 4 \
+  -hls_list_size 10 \
+  -hls_flags delete_segments \
+  /var/www/html/live/stream.m3u8"
+
+command_user="vortex:radio"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+
+output_log="/var/lib/vortex-radiotower/logs/ffmpeg.log"
+error_log="/var/lib/vortex-radiotower/logs/ffmpeg.log"
+
+depend() {
+    need localmount
+    before vortex-radiotower-feeder
+}
+
+start_pre() {
+    checkpath -d -m 775 -o vortex:radio /var/lib/vortex-radiotower/logs
+
+    if [ ! -p /var/lib/vortex-radiotower/audio.fifo ]; then
+        eerror "FIFO missing: /var/lib/vortex-radiotower/audio.fifo"
+        eerror "Run: doas make install"
+        return 1
+    fi
+}
+
+stop_post() {
+    ebegin "FFmpeg stopped (FIFO reader released)"
+    eend 0
+}

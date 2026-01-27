@@ -1,0 +1,35 @@
+#!/sbin/openrc-run
+# vortex-radiotower feeder
+
+name="vortex-radiotower-feeder"
+description="Vortex RadioTower audio feeder"
+
+command="/usr/local/bin/vortex-radiotower-feeder.sh"
+command_user="vortex:radio"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+
+output_log="/var/lib/vortex-radiotower/logs/feeder.log"
+error_log="/var/lib/vortex-radiotower/logs/feeder.log"
+
+depend() {
+    need vortex-radiotower-ffmpeg
+}
+
+start_pre() {
+    if [ ! -p /var/lib/vortex-radiotower/audio.fifo ]; then
+        eerror "FIFO missing: /var/lib/vortex-radiotower/audio.fifo"
+        return 1
+    fi
+
+    if ! pgrep -f ffmpeg >/dev/null; then
+        eerror "ffmpeg is not running"
+        eerror "Refusing to start feeder to avoid FIFO deadlock"
+        return 1
+    fi
+}
+
+stop_post() {
+    ebegin "Feeder stopped"
+    eend 0
+}
