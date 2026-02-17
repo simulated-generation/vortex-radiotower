@@ -1,12 +1,12 @@
 #!/sbin/openrc-run
-# vortex-radiotower feeder
 
 name="vortex-radiotower-feeder"
-description="Vortex RadioTower audio feeder"
+description="Vortex RadioTower feeder"
 
-command="/usr/local/bin/vortex-radiotower-feeder.sh"
+command="/opt/vortex-radiotower/bin/vortex-radiotower-feeder.sh"
 command_user="vortex:radio"
 command_background="yes"
+
 pidfile="/run/${RC_SVCNAME}.pid"
 
 output_log="/var/lib/vortex-radiotower/logs/feeder.log"
@@ -17,19 +17,19 @@ depend() {
 }
 
 start_pre() {
-    if [ ! -p /var/lib/vortex-radiotower/audio.fifo ]; then
-        eerror "FIFO missing: /var/lib/vortex-radiotower/audio.fifo"
+
+    if [ ! -f /run/vortex-radiotower-ffmpeg.pid ]; then
+        eerror "ffmpeg pidfile missing."
+        eerror "Is vortex-radiotower-ffmpeg running?"
         return 1
     fi
 
-    if ! pgrep -f ffmpeg >/dev/null; then
-        eerror "ffmpeg is not running"
-        eerror "Refusing to start feeder to avoid FIFO deadlock"
+    FF_PID=$(cat /run/vortex-radiotower-ffmpeg.pid)
+
+    if ! kill -0 "$FF_PID" 2>/dev/null; then
+        eerror "ffmpeg process (PID $FF_PID) not alive."
+        eerror "Check /var/lib/vortex-radiotower/logs/ffmpeg.log"
         return 1
     fi
 }
 
-stop_post() {
-    ebegin "Feeder stopped"
-    eend 0
-}
